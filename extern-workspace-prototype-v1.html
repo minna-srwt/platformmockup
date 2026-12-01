@@ -1,0 +1,1244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Externship Workspace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Text&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F2F2F2;
+    --surface: #FFFFFF;
+    --line: #E3E3E3;
+    --ink: #1A1A1A;
+    --ink-soft: #666666;
+    --blue: #2550D0;
+    --blue-dark: #1B3DA6;
+    --blue-100: #DFE9FC;
+    --blue-200: #C2D5F9;
+    --right-w: 340px;
+    --appbar-h: 64px;
+    --serif: "DM Serif Text", Georgia, serif;
+    --shadow: 0 10px 30px rgba(26, 26, 26, 0.10);
+    --shadow-lg: 0 24px 60px rgba(26, 26, 26, 0.20);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Inter", system-ui, sans-serif;
+    background: var(--bg); color: var(--ink);
+    line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
+  a { color: var(--blue); }
+
+  /* ---------- Layout ---------- */
+  .main { margin-right: var(--right-w); min-height: 100vh; padding: calc(var(--appbar-h) + 24px) 64px 24px; }
+  .view { display: none; }
+  .view.active { display: block; }
+  /* The workspace fits one screen: only the task box scrolls */
+  #workspaceView.active { display: flex; flex-direction: column; height: calc(100vh - var(--appbar-h) - 48px); }
+
+  /* ---------- App bar ---------- */
+  .appbar {
+    position: fixed; top: 0; left: 0; right: 0; height: var(--appbar-h); z-index: 60;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 24px 0 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand img { width: 40px; height: 40px; display: block; }
+  .brand .sep { width: 1px; height: 24px; background: var(--line); }
+  .brand .prog { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .appbar-actions { display: flex; align-items: center; gap: 10px; }
+  .icon-btn {
+    position: relative; width: 40px; height: 40px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; color: var(--ink);
+  }
+  .icon-btn:hover, .icon-btn[aria-expanded="true"] { border-color: var(--blue); color: var(--blue); }
+  .icon-btn svg { width: 20px; height: 20px; }
+  .profile-btn { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 700; font-size: 15px; }
+  .profile-btn:hover { background: var(--blue-dark); color: #fff; }
+
+  /* Hover labels */
+  [data-tip] { position: relative; }
+  [data-tip]::after {
+    content: attr(data-tip); position: absolute; top: calc(100% + 8px); left: 50%; transform: translate(-50%, -4px);
+    background: var(--ink); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap;
+    padding: 5px 10px; border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 80;
+  }
+  [data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+  .profile-btn[data-tip]::after { left: auto; right: 0; transform: translate(0, -4px); }
+  .profile-btn[data-tip]:hover::after, .profile-btn[data-tip]:focus-visible::after { transform: none; }
+
+  /* ---------- Popovers ---------- */
+  .pop {
+    position: fixed; z-index: 70; background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow-lg); padding: 18px 20px;
+    opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity .2s, transform .2s;
+  }
+  .pop.open { opacity: 1; transform: none; pointer-events: auto; }
+  .pop-head { font-weight: 700; font-size: 15px; margin-bottom: 12px; }
+  .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 18px 8px 10px; color: var(--ink-soft); font-size: 14px; }
+  .empty .ic { width: 48px; height: 48px; border-radius: 50%; background: var(--blue-100); color: var(--blue); display: grid; place-items: center; }
+  .empty .ic svg { width: 22px; height: 22px; }
+  #notif { top: calc(var(--appbar-h) + 8px); right: 24px; width: min(380px, calc(100vw - 32px)); }
+
+  /* ---------- Modal (support form, quick links) ---------- */
+  .modal { position: fixed; inset: 0; z-index: 90; background: rgba(26,26,26,.45); display: grid; place-items: center; padding: 24px; }
+  .modal[hidden] { display: none; }
+  .modal-card {
+    position: relative; width: min(560px, 100%); max-height: calc(100vh - 48px); overflow-y: auto;
+    background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 32px 36px;
+  }
+  .modal-close { position: absolute; top: 14px; right: 16px; background: none; border: 0; font-size: 24px; line-height: 1; color: var(--ink-soft); padding: 4px 8px; }
+  .modal-card h2 { font-size: 30px; margin: 10px 0 8px; line-height: 1.15; }
+  .modal-card .lead { color: var(--ink-soft); margin: 0 0 22px; }
+  .tbf { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--blue); background: var(--blue-100); border-radius: 6px; padding: 3px 8px; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; font-size: 14px; font-weight: 600; }
+  .field input, .field select, .field textarea {
+    font: inherit; font-weight: 400; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); color: var(--ink);
+  }
+  .field textarea { min-height: 110px; resize: vertical; }
+  .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--blue); border-color: transparent; background: #fff; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
+  /* ---------- Buttons ---------- */
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--blue); color: #fff; border: 0; border-radius: 12px;
+    padding: 14px 26px; font-size: 16px; font-weight: 700;
+  }
+  .btn-primary:hover { background: var(--blue-dark); }
+  .btn-quiet { background: var(--surface); border: 1px solid var(--line); color: var(--ink); border-radius: 12px; padding: 12px 20px; font-size: 15px; font-weight: 600; }
+  .btn-quiet:hover { border-color: var(--blue); color: var(--blue); }
+  .btn-example {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    border-radius: 10px; padding: 6px 12px; font-size: 13px; font-weight: 600;
+    border: 1.5px solid var(--blue); background: transparent; color: var(--blue); text-decoration: none;
+  }
+  .btn-example:hover { background: var(--blue); color: #fff; }
+
+  /* ---------- Goal panel + Quick links (overlay) ---------- */
+  .hero-wrap { position: relative; margin-bottom: 52px; flex-shrink: 0; }
+  .hero {
+    position: relative; z-index: 2;
+    background: var(--blue); color: #fff; border-radius: 18px; padding: 22px 32px 24px;
+    display: grid; grid-template-columns: 1fr auto; gap: 8px 28px; align-items: end;
+    box-shadow: 0 12px 30px rgba(37, 80, 208, 0.22);
+  }
+  .hero h1 { grid-column: 1 / -1; font-size: 32px; line-height: 1.1; margin: 0 0 4px; }
+  .hero .goal-label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--blue-200); margin-bottom: 2px; }
+  .hero .goal { font-size: 17px; margin: 0; color: #fff; }
+  .ends { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: 6px 14px; font-size: 13px; color: var(--blue-100); white-space: nowrap; }
+  .ends b { color: #fff; font-weight: 700; }
+  .ends svg { width: 15px; height: 15px; }
+
+  .ql-anchor { position: absolute; top: 100%; left: 20px; right: 20px; z-index: 25; display: flex; flex-direction: column; align-items: center; }
+  .ql-menu {
+    width: 100%; background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 16px 16px;
+    box-shadow: var(--shadow-lg);
+    display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease, opacity .2s; opacity: 0;
+  }
+  .ql-menu.open { grid-template-rows: 1fr; opacity: 1; }
+  .ql-menu > div { overflow: hidden; }
+  .ql-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 18px 20px 20px; }
+  .ql-item {
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 15px; font-weight: 600; color: var(--ink);
+  }
+  .ql-item:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-100); }
+  .ql-item .ic { flex: 0 0 32px; height: 32px; border-radius: 8px; background: var(--blue-100); color: var(--blue); display: grid; place-items: center; }
+  .ql-item:hover .ic { background: #fff; }
+  .ql-item .ic svg { width: 18px; height: 18px; }
+  .ql-tab {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--blue-200); color: var(--blue-dark); border: 0; border-radius: 0 0 12px 12px;
+    padding: 7px 20px 9px; font-size: 14px; font-weight: 700; letter-spacing: .02em;
+  }
+  .ql-tab:hover { background: var(--blue-100); }
+  .ql-tab .chev { transition: transform .3s; display: inline-block; }
+  .ql-tab[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+  /* ---------- Tasks for this week ---------- */
+  .week-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; flex-shrink: 0; }
+  .week-head h2 { font-size: 28px; margin: 0; line-height: 1.1; }
+  .week-head .sub { font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
+  .week-due { background: var(--blue-100); color: var(--blue-dark); border-radius: 10px; padding: 6px 14px; font-size: 15px; font-weight: 700; }
+  .week-due span { font-weight: 500; }
+  /* Shows exactly 3 tasks; the rest scroll */
+  .task-box {
+    flex: 0 0 auto; height: 182px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 0 18px;
+  }
+  .task-list { list-style: none; margin: 0; padding: 0; }
+  .task-item { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; height: 60px; }
+  .task-item + .task-item { border-top: 1px solid var(--line); }
+  .task-item .tm { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .task-item .t { font-weight: 600; font-size: 15px; background: none; border: 0; padding: 0; text-align: left; color: var(--ink); }
+  .task-item .t:hover { color: var(--blue); text-decoration: underline; }
+  .task-item .d { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+  .task-item .d.today { color: var(--blue); font-weight: 700; }
+  .task-item.done .t { text-decoration: line-through; color: var(--ink-soft); }
+  .cb {
+    width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--blue-200); background: #fff;
+    display: grid; place-items: center; color: #fff; flex-shrink: 0;
+  }
+  .cb svg { width: 13px; height: 13px; opacity: 0; }
+  .done > .cb, .cb.on { background: var(--blue); border-color: var(--blue); }
+  .done > .cb svg, .cb.on svg { opacity: 1; }
+  .start-row { flex-shrink: 0; padding-top: 18px; }
+  #startBtn { animation: bob 1.6s ease-in-out infinite; box-shadow: 0 10px 24px rgba(37, 80, 208, 0.30); }
+  #startBtn:hover { animation-play-state: paused; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+  /* ---------- Content page (training / task) ---------- */
+  .btn-back {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+    border-radius: 10px; padding: 8px 14px; font-size: 14px; font-weight: 600;
+  }
+  .btn-back:hover { border-color: var(--blue); color: var(--blue); }
+  /* Fixed strips: title + time on top, navigation at the bottom */
+  #pageView { padding: 76px 0 96px; }
+  .page-top, .page-bottom {
+    position: fixed; left: 0; right: var(--right-w); z-index: 20; height: 76px;
+    background: var(--surface); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 64px;
+  }
+  .page-top { top: var(--appbar-h); border-bottom: 1px solid var(--line); }
+  .page-bottom { bottom: 0; border-top: 1px solid var(--line); box-shadow: 0 -10px 30px rgba(26,26,26,.06); }
+  .page-top .pt-text { min-width: 0; }
+  .page-top h1 { font-size: 26px; line-height: 1.15; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .page-top .pt-time { font-size: 13px; color: var(--ink-soft); }
+  .page-top .icon-btn svg { width: 18px; height: 18px; }
+  #focusBtn { background: var(--blue-100); border-color: var(--blue-200); color: var(--blue); }
+  #focusBtn:hover { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .page-bottom .nav { display: flex; gap: 10px; }
+  .page-bottom .btn-primary { padding: 12px 24px; }
+  .page-bottom .btn-quiet:disabled { opacity: .4; cursor: default; border-color: var(--line); color: var(--ink); }
+  .doc { max-width: 1000px; margin: 0 auto; }
+  .block { margin-bottom: 28px; }
+  .block h2 { font-size: 24px; margin: 0 0 10px; }
+  .block p { font-size: 16px; margin: 0 0 14px; max-width: 820px; }
+  /* Each widget fits between the two strips, so its own controls are never hidden */
+  .embed {
+    display: block; margin: 0 auto; aspect-ratio: 4 / 3;
+    width: min(100%, calc((100vh - var(--appbar-h) - 152px - 40px) * 4 / 3));
+    border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  }
+
+  /* Task pages: submission bar fixed just above the navigation strip */
+  .submit-bar {
+    position: fixed; left: 0; right: var(--right-w); bottom: 76px; z-index: 19; height: 72px;
+    background: var(--blue-100); border-top: 1px solid var(--blue-200);
+    padding: 0 64px; display: none; grid-template-columns: auto 1fr auto; gap: 20px; align-items: center;
+  }
+  .is-task .submit-bar { display: grid; }
+  #pageView.is-task { padding-bottom: 168px; }
+  .is-task .embed { width: min(100%, calc((100vh - var(--appbar-h) - 152px - 72px - 40px) * 4 / 3)); }
+  body.focus .submit-bar { display: none; }
+
+  /* Focus mode: only the page content (plus Check progress) */
+  .focus-close {
+    display: none; position: fixed; top: 16px; right: 16px; z-index: 65; width: 44px; height: 44px; border-radius: 50%;
+    background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 24px; line-height: 1; color: var(--ink);
+  }
+  .focus-close:hover { border-color: var(--blue); color: var(--blue); }
+  body.focus { --right-w: 0px; --appbar-h: 0px; }
+  body.focus .appbar, body.focus .right, body.focus .slack-tab, body.focus .page-top { display: none; }
+  body.focus .focus-close { display: grid; place-items: center; }
+  body.focus #pageView { padding: 0 0 96px; }
+  body.focus .main { padding: 24px 72px; }
+  body.focus .doc { max-width: 1240px; }
+  body.focus .embed { width: min(100%, calc((100vh - 76px - 48px) * 4 / 3)); }
+  .submit-bar .lbl { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
+  .submit-bar .ttl { font-weight: 700; font-size: 15px; max-width: 260px; }
+  .submit-inputs { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .submit-inputs input[type="url"] { flex: 1; min-width: 120px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; background: #fff; }
+  .submit-inputs input[type="url"]:focus { outline: 2px solid var(--blue); border-color: transparent; }
+  .upload { border: 1px dashed var(--ink-soft); border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 600; color: var(--ink); background: none; white-space: nowrap; }
+  .confirm { font-size: 13px; color: var(--ink-soft); display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .confirm[hidden] { display: none; }
+  .submit-bar .ttl { display: none; }
+  .submit-bar .lbl { font-size: 12px; }
+  .submit-bar .btn-submit { padding: 11px 24px; font-size: 15px; }
+  .upload { background: #fff; }
+  .confirm input { accent-color: var(--blue); }
+  .btn-submit { background: var(--blue); color: #fff; border: 0; border-radius: 12px; padding: 14px 28px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+  .btn-submit:disabled { background: var(--blue-200); cursor: not-allowed; }
+  .submit-bar.sent .btn-submit { background: var(--ink); }
+
+  /* ---------- Right panel ---------- */
+  .right {
+    position: fixed; top: var(--appbar-h); right: 0; bottom: 0; width: var(--right-w);
+    background: var(--surface); border-left: 1px solid var(--line);
+    display: grid; grid-template-rows: auto 1fr; z-index: 30;
+  }
+  .rp-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); position: relative; z-index: 2; background: var(--surface); }
+  .rp-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--bg); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 600;
+  }
+  .rp-btn svg { width: 16px; height: 16px; }
+  .rp-btn:hover, .rp-btn[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); background: var(--blue-100); }
+  .rp-body { position: relative; overflow: hidden; }
+  .people { height: 100%; display: grid; grid-template-rows: 1fr 1fr; }
+
+  /* Schedule / Recordings sheet: slides over the people */
+  .sheet {
+    position: absolute; inset: 0; background: var(--surface); z-index: 1; overflow-y: auto;
+    transform: translateX(100%); transition: transform .3s ease, visibility 0s .3s; visibility: hidden;
+    padding: 0 18px 24px;
+  }
+  .sheet.open { transform: none; visibility: visible; transition: transform .3s ease; }
+  .sheet-head { position: sticky; top: 0; background: var(--surface); display: flex; align-items: center; gap: 10px; padding: 16px 0 12px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+  .sheet-head h3 { margin: 0; font-size: 22px; }
+  .sheet-back { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; color: var(--ink); font-size: 16px; }
+  .sheet-back:hover { border-color: var(--blue); color: var(--blue); }
+  .sess { list-style: none; margin: 0; padding: 0; }
+  .sess li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .sess .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .sess .date { font-weight: 700; font-size: 14px; }
+  .sess .what { font-size: 13px; color: var(--ink-soft); margin: 2px 0 6px; }
+  .sess a { font-size: 13px; font-weight: 600; }
+  .sess .zoom { white-space: nowrap; }
+
+  .person { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 24px; text-align: center; gap: 4px; }
+  .person + .person { border-top: 1px solid var(--line); }
+  .person .role-tag { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
+  .avatar {
+    width: 104px; height: 104px; border-radius: 50%; overflow: hidden; margin: 8px 0 6px;
+    background: var(--blue-100); border: 4px solid #fff; box-shadow: var(--shadow);
+    display: grid; place-items: center; font-family: var(--serif); font-size: 44px; color: var(--blue);
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .person .name { font-family: var(--serif); font-size: 21px; line-height: 1.2; }
+  .person .title { font-size: 13px; color: var(--ink-soft); margin-bottom: 10px; }
+  .btn-person { background: var(--blue); color: #fff; border: 0; border-radius: 10px; padding: 9px 22px; font-size: 14px; font-weight: 700; }
+  .btn-person:hover { background: var(--blue-dark); }
+  .btn-person[aria-expanded="true"] { background: var(--ink); }
+
+  /* Open Slack pull-out tab, attached to the right panel's left border */
+  .slack-tab {
+    position: fixed; top: calc(50% + var(--appbar-h) / 2); right: var(--right-w); transform: translateY(-50%); z-index: 45;
+    writing-mode: vertical-rl; rotate: 180deg; display: flex; align-items: center; gap: 8px;
+    background: var(--ink); color: #fff; padding: 16px 10px; border-radius: 0 10px 10px 0;
+    font-size: 13px; font-weight: 700; letter-spacing: .06em; text-decoration: none; box-shadow: var(--shadow);
+  }
+  .slack-tab:hover { background: var(--blue-dark); }
+  .slack-tab svg { width: 16px; height: 16px; rotate: 90deg; }
+
+  /* People popovers: text on the left, video on the right */
+  .blob {
+    position: fixed; right: calc(var(--right-w) + 52px); z-index: 50;
+    width: min(720px, calc(100vw - var(--right-w) - 80px));
+    background: var(--surface); border-radius: 24px; border: 1px solid var(--line); box-shadow: var(--shadow-lg);
+    padding: 26px 28px; opacity: 0; transform: translateX(16px) scale(.97); pointer-events: none; transition: opacity .2s, transform .2s;
+  }
+  .blob.open { opacity: 1; transform: none; pointer-events: auto; }
+  .blob-close { position: absolute; top: 12px; right: 16px; background: none; border: 0; font-size: 20px; color: var(--ink-soft); }
+  .blob h4 { font-family: var(--serif); font-weight: 400; font-size: 24px; margin: 0 0 12px; }
+  #pmBlob { top: calc(var(--appbar-h) + 80px); }
+  #mentorBlob { bottom: 40px; }
+  .blob-grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 24px; align-items: start; }
+  .help-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .help-list li { display: grid; grid-template-columns: 32px 1fr; gap: 10px; align-items: start; font-size: 14px; }
+  .help-list .n { width: 28px; height: 28px; border-radius: 8px; background: var(--blue-100); color: var(--blue); font-weight: 800; display: grid; place-items: center; }
+  .help-list b { display: block; }
+  .blob .note { background: var(--blue-100); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .blob .link { display: inline-flex; margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--blue); text-decoration: none; }
+  .blob .link:hover { text-decoration: underline; }
+  .media { border-radius: 12px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); }
+  .media iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
+  .media-caption { font-size: 13px; color: var(--ink-soft); padding: 10px 14px; border-top: 1px solid var(--line); }
+
+  /* ---------- Check progress (left) ---------- */
+  .pull-tab {
+    position: fixed; top: calc(50% + var(--appbar-h) / 2); left: 0; transform: translateY(-50%); z-index: 45;
+    writing-mode: vertical-rl; rotate: 180deg;
+    background: var(--blue-200); color: var(--blue-dark); border: 0; padding: 18px 10px; border-radius: 10px 0 0 10px;
+    font-size: 13px; font-weight: 700; letter-spacing: .06em; box-shadow: var(--shadow);
+    transition: left .3s ease;
+  }
+  .pull-tab:hover { background: var(--blue-100); }
+  .pull-tab.open { left: min(460px, calc(100vw - var(--right-w) - 40px)); }
+  .drawer {
+    position: fixed; top: var(--appbar-h); bottom: 0; left: 0; width: min(460px, calc(100vw - var(--right-w) - 40px));
+    background: var(--surface); border-right: 1px solid var(--line); box-shadow: 20px 0 40px rgba(26,26,26,.12);
+    transform: translateX(-105%); visibility: hidden; transition: transform .3s ease, visibility 0s .3s;
+    z-index: 40; overflow-y: auto; padding: 0 28px 48px;
+  }
+  .drawer.open { transform: none; visibility: visible; transition: transform .3s ease; }
+  .scrim { position: fixed; inset: var(--appbar-h) var(--right-w) 0 0; background: rgba(26,26,26,.25); z-index: 35; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .drawer-head { position: sticky; top: 0; z-index: 2; background: var(--surface); margin: 0 -28px 8px; padding: 22px 28px 18px; border-bottom: 1px solid var(--line); }
+  .drawer-head .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .drawer-head h2 { margin: 0; font-size: 26px; }
+  .drawer-close { background: none; border: 0; font-size: 24px; line-height: 1; color: var(--ink-soft); padding: 4px 8px; }
+  .meter { height: 6px; border-radius: 3px; background: var(--blue-100); overflow: hidden; margin: 12px 0 6px; }
+  .meter span { display: block; height: 100%; background: var(--blue); border-radius: 3px; }
+  .meter-text { font-size: 13px; color: var(--ink-soft); }
+  .meter-text b { color: var(--blue); }
+
+  .proj { border-bottom: 1px solid var(--line); }
+  .proj > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 16px 0; }
+  .proj summary::-webkit-details-marker, .step summary::-webkit-details-marker { display: none; }
+  .proj .pt { font-family: var(--serif); font-size: 19px; line-height: 1.25; }
+  .proj .pt small { display: block; font-family: "Inter", sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 3px; }
+  .proj.current .pt small { color: var(--blue); }
+  .chev { color: var(--ink-soft); transition: transform .2s; font-size: 13px; }
+  details[open] > summary .chev { transform: rotate(180deg); }
+  .proj-body { padding: 0 0 12px; }
+  .step { border-radius: 12px; margin-bottom: 6px; }
+  .step > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; }
+  .step > summary:hover { background: var(--bg); }
+  .step[open] { background: var(--bg); }
+  .step .st { font-size: 14px; font-weight: 600; }
+  .step .count { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+  .items { list-style: none; margin: 0; padding: 2px 12px 12px 14px; }
+  .items li { position: relative; padding: 7px 0 7px 22px; }
+  .it-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .it-btn:hover { color: var(--blue); text-decoration: underline; }
+  .it-btn[disabled] { cursor: default; text-decoration: none; color: inherit; }
+  .tr { font-size: 13px; color: var(--ink-soft); }
+  .tr::before { content: ""; position: absolute; left: 6px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue-200); }
+  .tk { font-size: 14px; font-weight: 600; }
+  .tk .cb { position: absolute; left: 0; top: 8px; width: 17px; height: 17px; }
+  .struck, .struck .pt, .struck .st { text-decoration: line-through; text-decoration-thickness: 1.5px; color: #9A9A9A !important; }
+  .here { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: var(--blue); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; display: inline-block; }
+
+  /* ---------- Confetti + guided walkthrough ---------- */
+  #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 300; pointer-events: none; }
+  .tour[hidden] { display: none; }
+  .tour-pane { position: fixed; z-index: 200; background: rgba(26,26,26,.38); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); transition: all .35s ease; }
+  .tour-ring { position: fixed; z-index: 201; border: 3px solid var(--blue); border-radius: 14px; box-shadow: 0 0 0 4px rgba(194,213,249,.7); transition: all .35s ease; }
+  .tour-card {
+    position: fixed; z-index: 202; width: 360px; max-width: calc(100vw - 32px);
+    background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-lg); padding: 22px 24px 18px; transition: top .35s ease, left .35s ease, opacity .35s ease;
+  }
+  .tour-card.waiting { opacity: 0; pointer-events: none; }
+  .tour-card.intro { width: 520px; padding: 34px 36px 26px; }
+  .tour-card .kicker { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
+  .tour-card h3 { font-size: 24px; margin: 4px 0 8px; line-height: 1.2; }
+  .tour-card.intro h3 { font-size: 32px; }
+  .tour-card p { margin: 0 0 18px; font-size: 15px; color: var(--ink); }
+  .tour-card.intro p { font-size: 17px; }
+  .tour-nav { display: flex; align-items: center; gap: 8px; }
+  .tour-skip { background: none; border: 0; color: var(--ink-soft); font-size: 14px; font-weight: 600; padding: 8px 4px; margin-right: auto; }
+  .tour-skip:hover { color: var(--ink); text-decoration: underline; }
+  .tour-nav .btn-quiet { padding: 9px 16px; font-size: 14px; }
+  .tour-nav .btn-primary { padding: 10px 18px; font-size: 14px; }
+  .tour-dots { display: flex; gap: 5px; margin-bottom: 14px; }
+  .tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--blue-200); }
+  .tour-dots i.on { background: var(--blue); width: 20px; border-radius: 4px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #startBtn { animation: none; }
+    .tour-pane, .tour-ring, .tour-card { transition: none; }
+  }
+  @media (max-width: 1100px) {
+    :root { --right-w: 280px; }
+    .main { padding-left: 48px; padding-right: 32px; }
+    .ql-list { grid-template-columns: repeat(2, 1fr); }
+    .submit-bar, .page-top, .page-bottom { padding-left: 48px; padding-right: 24px; }
+    .submit-bar .lbl, .confirm { display: none; }
+  }
+  @media (max-width: 760px) {
+    :root { --right-w: 0px; }
+    .right, .slack-tab { display: none; }
+    .main { padding: calc(var(--appbar-h) + 20px) 16px 48px 44px; }
+    #workspaceView.active { height: auto; }
+    .hero { grid-template-columns: 1fr; padding: 20px; }
+    .brand .prog { font-size: 13px; }
+    .task-item { grid-template-columns: auto 1fr; }
+    .task-item .d, .task-item .btn-example { grid-column: 2; justify-self: start; }
+    .doc-head { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= APP BAR ================= -->
+<header class="appbar" id="appbar">
+  <div class="brand">
+    <img src="data:image/jpeg;base64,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at+M9VhyhzuYHdi34cyx5SZ2G+IlIGie0xDAfJM2lD0crIYKDCDCNzEglrj+z6pp7XAMEX5jB3uI3uvk6jskjzsoVTJidXcfYx5fMiBq2AMKQUTgFp1+j+2k/oBAtPmfMlymIwrRchq/j2Cq4UxqyLIhM522tPYUlc83R5TjMwsA1G85m+Gd2GxxN4PB3N/XqzfFKZ70p34dXdwtg4uDvhxqgMhqtsaOplcXaWlMJq8/hhytzpQiz0EcH1aaDYa51xRpHLRZcVIxx/pQ2oDsG2n8sriYj2YfijM6RLVEMj/HZ9Ma0Si2BTKO2F2UqFP0Prjs25+2X052JVcZU+4cyTeyQ8UKWz5+akO9oQUGMM9hofPpyJSlgHYbeE/tvCf23hP7bwn9s7WGUzN2pkYounH5spxCB+1P2irylYv+p//aAAwDAQACAAMAAAAQ8888888888888888888888888888wMc04MMk888888488sc88888888888Y4E888888888848888888888s088888888888/40s88888888/z3Y8s088888/KAGsQ8488888s/8APPPDHHPPPPPPPPPPPPPPPPPPPPPPPPPPPPP/xAAlEQEAAAQEBgMAAAAAAAAAAAABABFBUTAxYYEQIXGRwfBQYLH/2gAIAQMBAT8Q+vmYcsIpO5TEr9cjdv0M3tWDjWZ2l571NYUqYCNxwlBNh2qB0v1c+xTg0y3f35DfTDUZvpaR7l4jWJwB7h8F/8QAJxEBAAECAwYHAAAAAAAAAAAAAREAMSEwYRBBUFFgwXGBkdHh8PH/2gAIAQIBAT8Q6fVEUucswn32B4/FDJzN9RvRh5HKWMaVxZgfddiz553O/rly+wV+MUzDHQDgX//EACcQAQACAQMEAgICAwAAAAAAAAERITEAQVEQIGFxMEBggZGhweHx/9oACAEBAAE/EPyhjC1BIkRCElCCSYk1Dp8ejioZNNPNgqvEp/R2jSxeSgoYwhYCwLg7QwYMGN7IsoWCGDyg0BIISIyJ8UtE/ikQRJWDKQ0zp777hXEZEBY4LiOx1sHAmvLRMBM8vVloNFsBNqGGYHCIdM+lERodzmUAFHaxySXJXjyQbqFpqQ2mBKy3YEvxumQY/wAQjYIRBETUwpLIZZ+YF2w7j2O5lHVSccj2IJCCUaxM0Hnm+4hQ6IJDZr3xsU+EJY6wEz7Iuum3JF0Bq1Cfl52igE2rZDIEO2oMjKp19wEQmAbdkDWFrlCkmWqUx6jCG8xn1GkIlbmsOpmhMrcIwERM9IK+V3JFBAN0IR88Y8ZYjPKqEfgInpIYaezNGpXKFgE90LHrSelQWyZVheUrA063brFymwCmyO2jWTj5K86SDYBQfQ4Z1a3SqyPqEdlRadwgz2LC42DWx2YZTCbCxGxEbOgsyKCoA0iKI6exuUaRNiwEswqYUfoGmpLJnngMbkjS6Yhu1Ew27BNwd+zaTDCC24AJcRb9VWWlUbgMo28ysDsfZr4OWMIgj41BhuMIyTsKNolkq+oDEggqANIiiOnDLxJOzudLdldjPpEEFSN1eSi0GwdoVKCkRET6k6SIskLbCnaJgUaY7SZaCcIiJ47OGO6BhK5RAPEIb9XbHYiOITASTiNvYepdHRQzLgbiNH1ArlVeOk8kJSfReyEUjsUFFPmtFOU7KCRHhOm8YZookdgwjkQSzQvJO7Cf4AhgbHZJUf2RFuilPZQf0I40cW8A+Vg1PpiLAwDwEB61fkpe83syPE9WVM2uELAI7ojPsFERhNHJFDE45FQn8jEfnzyMRwfIWH7b9H8mG2D/AGeNQwEjMp/9DkR36u9fOuCasDVIEdltEyyCeuCm4Mg0FU9mNsbZkOTcv5Za+AcDxOx5Z2dZ6wEsS3+nTD4Z2NDJJjpQyUJGtDiMmzYyKKJZa5JkI/pyUjjsXZcia4GsAIGgQMItKJtgjcTINICIiD8ck1AJYCWP41LPlCQ8Pozyq79s7ZZ6UbvIIfAO/U4JKoRMUGXIyFBNPMVY+NJUM+hY0iCIlI7dRFeEo8rExUwGBqSN8JqYSbEuYgtNfCkkNmiwmWCeAB+jtMmTJm4jCF5FVX9va9KJ91wj0QVneB6DQOiFcEYDEJrALAsEsZfyn//Z" alt="Extern">
+    <span class="sep" aria-hidden="true"></span>
+    <span class="prog">BeReal Product Management Externship</span>
+  </div>
+  <div class="appbar-actions">
+    <button class="icon-btn" id="supportBtn" aria-label="Support" data-tip="Support">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+    </button>
+    <button class="icon-btn" id="notifBtn" aria-label="Notifications" aria-expanded="false" aria-controls="notif" data-tip="Notifications">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+    </button>
+    <button class="icon-btn profile-btn" aria-label="Homepage" data-tip="Homepage">A</button>
+  </div>
+</header>
+
+<!-- Notifications: empty state -->
+<div class="pop" id="notif" role="dialog" aria-label="Notifications">
+  <div class="pop-head">Notifications</div>
+  <div class="empty">
+    <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span>
+    Important announcements, messages from Program Managers and Mentors will appear here.
+  </div>
+</div>
+
+<!-- Modal shell (support form, quick links) -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-close" id="modalClose" aria-label="Close">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- ================= MAIN ================= -->
+<main class="main">
+
+  <!-- ---------- WORKSPACE ---------- -->
+  <section id="workspaceView" class="view active" aria-label="Workspace">
+    <div class="hero-wrap">
+      <div class="hero">
+        <h1>Welcome, Alex!</h1>
+        <div>
+          <div class="goal-label">The goal you are working towards</div>
+          <p class="goal">You will help BeReal figure out how they can increase their monthly active users.</p>
+        </div>
+        <span class="ends">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Externship ends on <b id="endDate"></b>
+        </span>
+      </div>
+      <div class="ql-anchor" id="qlAnchor">
+        <div class="ql-menu" id="qlMenu">
+          <div><div class="ql-list" id="qlList"></div></div>
+        </div>
+        <button class="ql-tab" id="qlTab" aria-expanded="false" aria-controls="qlMenu">Quick links <span class="chev" aria-hidden="true">▾</span></button>
+      </div>
+    </div>
+
+    <div class="week-head" id="weekHead">
+      <div>
+        <h2>Tasks for this week</h2>
+        <div class="sub" id="weekSub"></div>
+      </div>
+      <span class="week-due" id="weekDue"></span>
+    </div>
+    <div class="task-box" id="taskBox"><ul class="task-list" id="taskList"></ul></div>
+
+    <div class="start-row">
+      <button class="btn-primary" id="startBtn"><span id="startLabel">Start Work</span> <span aria-hidden="true">→</span></button>
+    </div>
+  </section>
+
+  <!-- ---------- CONTENT PAGE (training or task) ---------- -->
+  <section id="pageView" class="view" aria-label="Externship page">
+    <div class="page-top">
+      <div class="pt-text">
+        <h1 id="pageTitle"></h1>
+        <div class="pt-time" id="pageTime"></div>
+      </div>
+      <button class="icon-btn" id="focusBtn" aria-label="Focus mode" data-tip="Focus mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      </button>
+    </div>
+    <article class="doc" id="doc"></article>
+
+    <div class="submit-bar" id="submitBar">
+      <div>
+        <div class="lbl">Submission</div>
+        <div class="ttl" id="submitTitle"></div>
+      </div>
+      <div class="submit-inputs">
+        <button class="upload" id="uploadBtn" type="button">＋ Attach file</button>
+        <input type="file" id="fileInput" hidden>
+        <input type="url" id="linkInput" placeholder="…or paste a Google Doc link">
+        <label class="confirm" id="confirmRow"><input type="checkbox" id="confirmCb"> I compared my work to the example</label>
+      </div>
+      <button class="btn-submit" id="submitBtn" disabled>Submit</button>
+    </div>
+
+    <div class="page-bottom">
+      <button class="btn-back" data-go="workspaceView"><span aria-hidden="true">←</span> Externship Workspace</button>
+      <div class="nav">
+        <button class="btn-quiet" id="prevBtn">← Back</button>
+        <button class="btn-primary" id="nextBtn">Next →</button>
+      </div>
+    </div>
+  </section>
+</main>
+<button class="focus-close" id="focusClose" aria-label="Exit focus mode">×</button>
+
+<!-- ================= RIGHT PANEL ================= -->
+<aside class="right" id="rightPanel" aria-label="Your people and sessions">
+  <div class="rp-bar" id="rpBar">
+    <button class="rp-btn" data-sheet="schedule" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      Schedule
+    </button>
+    <button class="rp-btn" data-sheet="recordings" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg>
+      Recordings
+    </button>
+  </div>
+
+  <div class="rp-body">
+    <div class="people" id="people">
+      <div class="person">
+        <span class="role-tag">Your Program Manager</span>
+        <div class="avatar" aria-hidden="true">C</div>
+        <div class="name">Christie</div>
+        <div class="title">Program Manager, Extern</div>
+        <button class="btn-person" id="reachBtn" aria-expanded="false" aria-controls="pmBlob">Reach Out</button>
+      </div>
+      <div class="person">
+        <span class="role-tag">Your Mentor</span>
+        <div class="avatar"><img src="https://vpdasgupta.github.io/tiktok/bereal-orient-assets/bereal-mentor-ben.jpg" alt="Ben Moore"></div>
+        <div class="name">Ben Moore</div>
+        <div class="title">US Managing Director, BeReal</div>
+        <button class="btn-person" id="mentorBtn" aria-expanded="false" aria-controls="mentorBlob">Connect</button>
+      </div>
+    </div>
+
+    <!-- Slides over the people when Schedule or Recordings is pressed -->
+    <div class="sheet" id="sheet" role="region" aria-labelledby="sheetTitle">
+      <div class="sheet-head">
+        <button class="sheet-back" id="sheetBack" aria-label="Back to your people">←</button>
+        <h3 id="sheetTitle">Schedule</h3>
+      </div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+</aside>
+
+<!-- Open Slack pull-out tab (opens Slack in a new tab) -->
+<a class="slack-tab" id="slackTab" href="https://externslackplatform.slack.com/archives/C09GCPRM78R" target="_blank" rel="noopener">
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 15a2 2 0 1 1-2-2h2zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0zM9 5a2 2 0 1 1 2-2v2zm0 1a2 2 0 1 1 0 4H4a2 2 0 1 1 0-4zm10 3a2 2 0 1 1 2 2h-2zm-1 0a2 2 0 1 1-4 0V4a2 2 0 1 1 4 0zm-3 10a2 2 0 1 1-2 2v-2zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4z"/></svg>
+  Open Slack
+</a>
+
+<!-- PM popover -->
+<div class="blob" id="pmBlob" role="dialog" aria-label="Reach out to your Program Manager">
+  <button class="blob-close" data-close="pmBlob" aria-label="Close">×</button>
+  <div class="blob-grid">
+    <div>
+      <h4>How Christie can help you</h4>
+      <ul class="help-list">
+        <li><span class="n">1</span><span><b>Answer your questions</b>Your program manager is your go-to for anything about the externship.</span></li>
+        <li><span class="n">2</span><span><b>Keep you on pace</b>Stuck on a task, or falling behind the suggested pacing? Reach out early.</span></li>
+        <li><span class="n">3</span><span><b>Support and guide you</b>From Day 1 through your final pitch.</span></li>
+      </ul>
+      <a class="link" href="https://externslackplatform.slack.com/archives/C09GCPRM78R" target="_blank" rel="noopener">Message Christie on Slack ↗</a>
+    </div>
+    <div class="media">
+      <iframe data-src="https://drive.google.com/file/d/1DtGyiZLdMylQPvaZ_Py_oS-KXSt5RAUX/preview" title="A welcome from Christie, your program manager" allow="autoplay; fullscreen" allowfullscreen></iframe>
+    </div>
+  </div>
+</div>
+
+<!-- Mentor popover -->
+<div class="blob" id="mentorBlob" role="dialog" aria-label="About your mentor">
+  <button class="blob-close" data-close="mentorBlob" aria-label="Close">×</button>
+  <div class="blob-grid">
+    <div>
+      <h4>Meet Ben Moore</h4>
+      <ul class="help-list">
+        <li><span class="n">1</span><span><b>Leads BeReal in the US</b>He has led BeReal's US relaunch for the past 10 months.</span></li>
+        <li><span class="n">2</span><span><b>His mission</b>Make BeReal culturally relevant again.</span></li>
+        <li><span class="n">3</span><span><b>What he wants from you</b>Features that keep users on the app, get them to tell their friends, and bring them back day after day.</span></li>
+      </ul>
+      <div class="note">You'll meet Ben at <b>live mentor sessions</b>. Don't message him or anyone at BeReal directly.</div>
+    </div>
+    <div class="media">
+      <iframe data-src="https://drive.google.com/file/d/1H2BAtotD0TJ7lYAB_qLLYgSonu0-TsND/preview" title="Meet your mentor, Ben Moore" allow="autoplay; fullscreen" allowfullscreen></iframe>
+    </div>
+  </div>
+</div>
+
+<!-- Check progress (left) -->
+<button class="pull-tab" id="pullTab" aria-expanded="false" aria-controls="drawer">Check progress</button>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Check progress">
+  <div class="drawer-head">
+    <div class="row">
+      <h2>Your progress</h2>
+      <button class="drawer-close" id="drawerClose" aria-label="Close">×</button>
+    </div>
+    <div class="meter"><span id="meterFill" style="width:0"></span></div>
+    <div class="meter-text" id="progressLine"></div>
+  </div>
+  <div id="journey"></div>
+</aside>
+
+<!-- Confetti + guided walkthrough (first visit only) -->
+<canvas id="confetti" hidden></canvas>
+<div class="tour" id="tour" hidden>
+  <div class="tour-pane" id="paneT"></div>
+  <div class="tour-pane" id="paneB"></div>
+  <div class="tour-pane" id="paneL"></div>
+  <div class="tour-pane" id="paneR"></div>
+  <div class="tour-ring" id="tourRing"></div>
+  <div class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle"></div>
+</div>
+
+<script>
+  /* ================= Content (from the live Notion program) ================= */
+  const VP = "https://vpdasgupta.github.io/tiktok/", MW = "https://minna-srwt.github.io/BeReal-widgets/";
+
+  // type: "training" | "task". blocks: sections with an optional heading and an embedded widget.
+  // Tasks in the current project carry `due` (days from today), and optionally `example` and `template`.
+  const program = [
+    { label: "Project 1", title: "Map the End-to-End BeReal User Journey", when: "Week 1", steps: [
+      { title: "Step 1: First Look at BeReal", time: "20 minutes", items: [
+        { type: "training", title: "Welcome to the BeReal Product Management Externship", blocks: [
+          { h: "Your Mission", src: VP + "bereal-p1-s1-01-mission.html" }, { src: VP + "bereal-p1-s1-01-roadmap.html" }] },
+        { type: "training", title: "Meet Your BeReal Mentor", blocks: [{ h: "Meet Ben", src: VP + "bereal-p1-s1-02-mentor.html" }] },
+        { type: "training", title: "Project 1 Overview", blocks: [
+          { src: MW + "p1-s1-01-sparktoro-cold-open.html" },
+          { h: "The lens you're borrowing for Project 1", src: MW + "p1-s1-02-meet-gia-laudi.html" },
+          { h: "Your Journey Through Project 1", src: MW + "p1-s1-03-journey-and-question.html" }] },
+        { type: "training", title: "Know How Social Media Designs Keep You Hooked", blocks: [
+          { h: "Why Feeds Became Endless", src: MW + "p1-s1-04-endless-feed.html" },
+          { h: "Inside the Addiction Loop", src: MW + "p1-s1-05-habit-loop.html" },
+          { h: "Break the Loop With BeReal", src: MW + "p1-s1-07-break-the-loop.html" }] },
+        { type: "task", title: "Download the BeReal App", due: 0, blocks: [
+          { src: MW + "p1-s1-08-meet-bereal.html" },
+          { h: "Your Task: Download BeReal", src: VP + "bereal-p1-s1-download-steps.html" }] }
+      ]},
+      { title: "Step 2: Map the BeReal Experience", time: "1 hour 10 minutes", items: [
+        { type: "training", title: "Know What Is a User Journey Map", blocks: [
+          { h: "The Wall That Changed How Gia Thought About Growth", src: MW + "p1-s2-01-the-wall-v2.html" },
+          { h: "What This Looks Like for BeReal", src: MW + "p1-s2-03-why-map.html" }] },
+        { type: "task", title: "Start Mapping the BeReal Journey", due: 1,
+          example: MW + "p1-s2-05-what-good-looks-like.html",
+          template: "https://docs.google.com/document/d/1eD_N-wmc7x4QJtIoufkpeo1aBPK6Ox5Uh-0XYigMIzU/edit?tab=t.0",
+          blocks: [{ src: MW + "p1-s2-04-task1-steps.html" }, { src: MW + "p1-s2-05-what-good-looks-like.html" }] },
+        { type: "training", title: "Know How PMs Think About App Teardowns", blocks: [
+          { h: "The Question Every Teardown Is Really Asking", src: MW + "p1-s2-06-trade-offs.html" },
+          { h: "What an App Teardown Actually Is", src: MW + "p1-s2-07-what-a-teardown-is.html" },
+          { h: "Where AI Fits (and Where It Doesn't)", src: MW + "p1-s2-08-where-ai-fits.html" }] },
+        { type: "task", title: "Define User Journey Stages for BeReal", due: 2,
+          example: MW + "p1-s2-11-task2-what-good-looks-like.html",
+          blocks: [{ src: MW + "p1-s2-10-task2-steps.html" }, { src: MW + "p1-s2-11-task2-what-good-looks-like.html" }] }
+      ]},
+      { title: "Step 3: Study BeReal's User Data", time: "1.5 hours", items: [
+        { type: "training", title: "Learn How To Find Credible Data", blocks: [
+          { h: "Numbers Are Where You Start, Not Where You Stop", src: MW + "p1-s3-01-reading-the-numbers.html" },
+          { h: "How to Find Data Yourself", src: MW + "p1-s3-02-find-data-yourself.html" },
+          { h: "What to Do With What You Find", src: MW + "p1-s3-03-triangulate.html" }] },
+        { type: "task", title: "Share the Data You Found", due: 3,
+          example: MW + "p1-s3-05-what-good-looks-like.html",
+          template: "https://docs.google.com/document/d/1M4VrJ9ZGLGvj2_a-BnULKw3jyweksRRdhvnO3EaxUmc/edit?tab=t.0#heading=h.d5ifhjtm5rjf",
+          blocks: [{ src: MW + "p1-s3-04-task3-steps.html" }, { src: MW + "p1-s3-05-what-good-looks-like.html" }] }
+      ]},
+      { title: "Step 4: View the User Journey Like a Product Manager", time: "1 hour", items: [
+        { type: "training", title: "Know What a Product Manager Does", blocks: [{ h: "The PM Mindset", src: MW + "p1-s4-01-pm-mindset.html" }] },
+        { type: "training", title: "Know What Is Continuous Product Discovery", blocks: [
+          { h: "What PMs Look For", src: MW + "p1-s4-02-what-pms-look-for.html" },
+          { h: "Discovery Never Stops", src: MW + "p1-s4-03-discovery-never-stops.html" }] },
+        { type: "task", title: "Write Your Opportunity Note", due: 5,
+          example: MW + "p1-s4-05-opportunity-note-what-good-looks-like.html",
+          template: "https://docs.google.com/document/d/1palfRJfCeE_DcUK1Y_Reku2cfMNaOauC6ti3hjrfa-o/edit?tab=t.0",
+          blocks: [{ src: MW + "p1-s4-04-opportunity-note-steps.html" }, { src: MW + "p1-s4-05-opportunity-note-what-good-looks-like.html" }] },
+        { type: "training", title: "Preview the Product Process", blocks: [
+          { h: "Where You Are Right Now, Where You Are Going", src: MW + "p1-s4-07-where-you-are.html" }] },
+        { type: "task", title: "Project Recap", due: 6, text: "Hopefully, you enjoyed learning about BeReal and its customers while beginning to learn what it means to be a product manager. Use the reflection questions to look back on your journey so far. There are no right or wrong answers." }
+      ]}
+    ]},
+    { label: "Project 2", title: "Benchmark BeReal's Competitors", when: "Weeks 2–3", steps: [
+      { title: "Step 1: Lay the Groundwork for Benchmarking", items: [
+        T("Project Overview"), T("Know What Competitive Benchmarking Is"), T("Learn How to Benchmark Competitors"), K("Spot Benchmarking in Action")] },
+      { title: "Step 2: Get to Know the Competitive Landscape", items: [
+        T("Know Who Competitors Are"), T("Learn Where to Look for Competitors"), K("Pick One Competitor")] },
+      { title: "Step 3: Identify Product Features for Benchmarking", items: [
+        T("Know What Benchmarking Metrics Reveal About Growth"), T("Learn How to Identify Growth-Driving Product Features"),
+        K("Identify and Map Product Features For BeReal"), K("Identify and Map Product Features For Selected Competitor"),
+        T("Learn How to Use Perplexity to Find Product Features"), K("Use Perplexity to Find Product Features for BeReal"),
+        K("Use Perplexity to Find Product Features for Selected Competitor"), T("Learn How To Consolidate Your Product Feature Tables"),
+        K("Compare and Evaluate BeReal's AI and Manual Findings"), K("Compare and Evaluate Selected Competitor's AI and Manual Findings")] },
+      { title: "Step 4: Benchmark BeReal Product Features with Competitor", items: [
+        K("Pick ONE Priority Product Feature"), T("Know What User Sentiment Analysis is"), T("Learn How to Analyze User Sentiments"),
+        K("Analyze User Sentiment for BeReal"), K("Analyze User Sentiment for Selected Competitor"),
+        T("Learn How to Benchmark Product Features Using ChatGPT"), K("Create a Comparison Table"), K("Project Recap")] }
+    ]},
+    { label: "Project 3", title: "Design a New App Feature", when: "Weeks 4–5", steps: [
+      { title: "Step 1: Generate Feature Ideas", items: [T("Project Overview"), T("Know the Design Thinking Loop (for ideation)"), T("Learn How to Ideate with AI"), K("Brainstorm Feature Ideas")] },
+      { title: "Step 2: Select One Feature with RICE (Reach, Impact, Confidence, Effort) Scoring", items: [T("Learn RICE Scoring (Reach, Impact, Confidence, Effort)"), K("Score & Rank Ideas")] },
+      { title: "Step 3: Define the Feature (Product Requirement Document-lite)", items: [T("Learn to Write a Product Requirements Document (PRD-lite)"), T("Learn User Stories & Acceptance Criteria"), K("Draft the Feature Definition")] },
+      { title: "Step 4: Map the Prototype Flow", items: [T("Learn Minimal User Flows for MVP"), T("Know About UI States You Must Show"), K("Create a Quick Flow Map")] },
+      { title: "Step 5: Build the Prototype", items: [T("Learn How to Prototype"), T("Add MAU-Oriented Hooks (Mocked)"), K("Build the Prototype"), K("Project Recap")] }
+    ]},
+    { label: "Project 4", title: "Test App Feature in Focus Groups", when: "Weeks 6–7", steps: [
+      { title: "Step 1: Plan Your Focus Group", items: [T("Project Overview"), T("Know What a Focus Group Is"), T("Learn How to Design a Test Plan"), K("Create Your Focus Group Plan")] },
+      { title: "Step 2: Write Your Discussion Guide", items: [T("Learn How to Write Good Questions"), T("Learn Basic Facilitation Tips"), K("Draft Your Discussion Guide")] },
+      { title: "Step 3: Design Your Short Survey", items: [T("Learn the Basics of Survey Design"), T("Learn How to Use AI to Draft Survey Questions"), K("Create Your Survey")] },
+      { title: "Step 4: Run Your Focus Group", items: [T("Learn How to Conduct Usability Testing"), T("Learn How to Capture Feedback"), K("Facilitate a Session")] },
+      { title: "Step 5: Report Your Insights", items: [T("Learn How to Analyze Qualitative Data"), T("Learn How to Write a Test Summary Report"), K("Synthesize Your Findings"), K("Project Recap")] }
+    ]},
+    { label: "Project 5", title: "Pitch Your App Feature Proposal", when: "Week 8", steps: [
+      { title: "Step 1: Plan Your Pitch Narrative", items: [T("Project Overview"), T("Know the Basics of Product Storytelling"), T("Learn How to Structure a Pitch Deck"), K("Draft Your Pitch Outline"), T("Learn How to Select Evidence for a Pitch"), K("Compile Your Evidence Pack")] },
+      { title: "Step 2: Prepare, Practice & Record Your Pitch", items: [T("Know About Strategic Communication Basics"), T("Learn How to Script with AI"), K("Rehearse Your Pitch"), K("Record Your Proposal"), K("Project Recap"), K("Congratulations!"), T("Just one last step!🚀")] }
+    ]}
+  ];
+  function T(title) { return { type: "training", title }; }
+  function K(title) { return { type: "task", title }; }
+
+  const quickLinks = [
+    { name: "Expectations", icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
+    { name: "Externship Overview", icon: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>' },
+    { name: "End-of-Externship", icon: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>' },
+    { name: "Past Work", icon: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' }
+  ];
+
+  // Mock meetings for the Schedule sheet (days from today). Links are placeholders.
+  const sessions = [
+    { day: 2, time: "5:00 PM ET", what: "Live session with your cohort" },
+    { day: 5, time: "6:00 PM ET", what: "Mentor session with Ben Moore" },
+    { day: 9, time: "5:00 PM ET", what: "Office hours with Christie" },
+    { day: 16, time: "6:00 PM ET", what: "Mentor session with Ben Moore" }
+  ];
+  const TOTAL_WEEKS = 8;
+
+  /* ================= Flatten + state ================= */
+  const items = [];
+  program.forEach((p, pi) => p.steps.forEach((s, si) => s.items.forEach((it, ii) => {
+    Object.assign(it, { id: `${pi}-${si}-${ii}`, project: p, step: s });
+    items.push(it);
+  })));
+  const byId = Object.fromEntries(items.map(it => [it.id, it]));
+  const hasContent = it => !!(it.blocks || it.text);
+
+  // Progress is remembered in this browser only. Add ?reset to the URL to start over as a first-time visitor.
+  const STORE = "bereal-workspace-v3";
+  let state = { started: false, toured: false, done: [] };
+  try {
+    if (new URLSearchParams(location.search).has("reset")) localStorage.removeItem(STORE);
+    const saved = JSON.parse(localStorage.getItem(STORE));
+    if (saved && Array.isArray(saved.done)) state = Object.assign(state, saved);
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
+  const isDone = id => state.done.includes(id);
+  const allDone = list => list.length > 0 && list.every(it => isDone(it.id));
+  function markDone(id) { if (!isDone(id)) { state.done.push(id); save(); renderAll(); } }
+  const currentItem = () => items.find(it => hasContent(it) && !isDone(it.id));
+  const nextAfter = id => { const i = items.findIndex(it => it.id === id); return items.slice(i + 1).find(hasContent); };
+  const prevBefore = id => { const i = items.findIndex(it => it.id === id); return items.slice(0, i).reverse().find(hasContent); };
+
+  /* ================= Dates ================= */
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const fmt = d => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const dueText = n => n === 0 ? "Due today" : n === 1 ? "Due tomorrow" : "Due " + fmt(addDays(today, n));
+  document.getElementById("endDate").textContent =
+    addDays(today, TOTAL_WEEKS * 7 - 1).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+  /* ================= Render ================= */
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+  document.getElementById("qlList").innerHTML = quickLinks.map((q, i) => `
+    <button class="ql-item" data-ql="${i}"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${q.icon}</svg></span>${q.name}</button>`).join("");
+
+  function renderWorkspace() {
+    // Show one project at a time: the first project that still has open tasks.
+    const proj = program.find(p => p.steps.some(s => s.items.some(it => it.type === "task" && it.due !== undefined && !isDone(it.id)))) || program[0];
+    const tasks = proj.steps.flatMap(s => s.items).filter(it => it.type === "task");
+    const lastDue = Math.max(...tasks.map(t => t.due ?? 0));
+    document.getElementById("weekDue").innerHTML = `Due ${fmt(addDays(today, lastDue))} <span>· ${lastDue} day${lastDue === 1 ? "" : "s"} left</span>`;
+    document.getElementById("weekSub").textContent = `${proj.label}: ${proj.title}`;
+    document.getElementById("taskList").innerHTML = tasks.map(t => `
+      <li class="task-item ${isDone(t.id) ? "done" : ""}">
+        <span class="cb" role="img" aria-label="${isDone(t.id) ? "Done" : "Not done yet"}">${CHECK}</span>
+        <span class="tm">
+          <button class="t" data-open="${t.id}">${esc(t.title)}</button>
+          ${t.example ? `<a class="btn-example" href="${t.example}" target="_blank" rel="noopener">Example ↗</a>` : ""}
+        </span>
+        <span class="d ${t.due === 0 ? "today" : ""}">${dueText(t.due ?? 0)}</span>
+      </li>`).join("");
+    document.getElementById("startLabel").textContent = state.started ? "Resume Work" : "Start Work";
+  }
+
+  function renderJourney() {
+    const cur = currentItem();
+    const tasks = items.filter(it => it.type === "task");
+    const doneCount = tasks.filter(t => isDone(t.id)).length;
+    document.getElementById("meterFill").style.width = (doneCount / tasks.length * 100) + "%";
+    document.getElementById("progressLine").innerHTML = `<b>${doneCount} of ${tasks.length} tasks done</b> · ${program.length} projects · ${TOTAL_WEEKS} weeks`;
+    document.getElementById("journey").innerHTML = program.map(p => {
+      const pItems = p.steps.flatMap(s => s.items);
+      const isCur = cur && cur.project === p;
+      return `
+      <details class="proj ${isCur ? "current" : ""}" ${isCur ? "open" : ""}>
+        <summary class="${allDone(pItems) ? "struck" : ""}">
+          <span class="pt"><small>${p.label} · ${p.when}</small>${esc(p.title)}</span>
+          <span class="chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="proj-body">
+        ${p.steps.map(s => {
+          const stepCur = cur && cur.step === s;
+          const n = s.items.filter(it => isDone(it.id)).length;
+          return `
+          <details class="step" ${stepCur ? "open" : ""}>
+            <summary>
+              <span class="st ${allDone(s.items) ? "struck" : ""}">${esc(s.title)}</span>
+              <span class="count">${n} of ${s.items.length} done</span>
+              <span class="chev" aria-hidden="true">▾</span>
+            </summary>
+            <ul class="items">
+              ${s.items.map(it => {
+                const d = isDone(it.id), here = cur && cur.id === it.id;
+                const label = `<button class="it-btn" data-open="${it.id}" ${hasContent(it) ? "" : "disabled"}>${esc(it.title)}</button>${here ? '<span class="here">You\'re here</span>' : ""}`;
+                return it.type === "task"
+                  ? `<li class="tk ${d ? "struck" : ""}"><span class="cb ${d ? "on" : ""}" role="img" aria-label="${d ? "Done" : "Not done yet"}">${CHECK}</span>${label}</li>`
+                  : `<li class="tr ${d ? "struck" : ""}">${label}</li>`;
+              }).join("")}
+            </ul>
+          </details>`;
+        }).join("")}
+        </div>
+      </details>`;
+    }).join("");
+  }
+
+  function renderAll() { renderWorkspace(); renderJourney(); }
+  renderAll();
+
+  /* ================= Content page ================= */
+  const doc = document.getElementById("doc"), pageView = document.getElementById("pageView");
+  let openId = null;
+  function openPage(id) {
+    const it = byId[id]; if (!it || !hasContent(it)) return;
+    openId = id;
+    const isTask = it.type === "task";
+    document.getElementById("pageTitle").textContent = it.title;
+    document.getElementById("pageTime").textContent = it.step.time ? "Estimated time for this step: " + it.step.time : "";
+    doc.innerHTML = (it.text ? `<div class="block"><p>${esc(it.text)}</p></div>` : "") + (it.blocks || []).map(b => `
+      <div class="block">
+        ${b.h ? `<h2>${esc(b.h)}</h2>` : ""}
+        <iframe class="embed" src="${b.src}" title="${esc(b.h || it.title)}" loading="lazy" allow="autoplay; fullscreen"></iframe>
+      </div>`).join("");
+    pageView.classList.toggle("is-task", isTask);
+    if (isTask) resetSubmit(it);
+    document.getElementById("prevBtn").disabled = !prevBefore(id);
+    show("pageView");
+  }
+  // Bottom strip: Back / Next. Next marks a training as done; tasks are done when submitted.
+  document.getElementById("prevBtn").onclick = () => { const p = prevBefore(openId); if (p) openPage(p.id); };
+  document.getElementById("nextBtn").onclick = () => {
+    if (byId[openId].type === "training") markDone(openId);
+    const nx = nextAfter(openId);
+    nx ? openPage(nx.id) : show("workspaceView");
+  };
+
+  // Focus mode
+  const setFocus = on => document.body.classList.toggle("focus", on);
+  document.getElementById("focusBtn").onclick = () => setFocus(true);
+  document.getElementById("focusClose").onclick = () => setFocus(false);
+
+  function show(view) {
+    if (view !== "pageView") setFocus(false);
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === view));
+    window.scrollTo(0, 0);
+    if (view === "workspaceView") renderWorkspace();
+  }
+
+  document.getElementById("startBtn").onclick = () => {
+    state.started = true; save();
+    const cur = currentItem();
+    cur ? openPage(cur.id) : toggleDrawer(true);
+  };
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+
+  /* ================= Submission ================= */
+  const fileInput = document.getElementById("fileInput"), linkInput = document.getElementById("linkInput"),
+        confirmCb = document.getElementById("confirmCb"), confirmRow = document.getElementById("confirmRow"),
+        submitBtn = document.getElementById("submitBtn"), uploadBtn = document.getElementById("uploadBtn"),
+        submitBar = document.getElementById("submitBar");
+  function resetSubmit(it) {
+    document.getElementById("submitTitle").textContent = it.title;
+    fileInput.value = ""; linkInput.value = ""; confirmCb.checked = false; uploadBtn.textContent = "＋ Attach file";
+    confirmRow.hidden = !it.example;
+    const sent = isDone(it.id);
+    submitBar.classList.toggle("sent", sent);
+    submitBtn.textContent = sent ? "Submitted ✓" : "Submit";
+    updateSubmit();
+  }
+  function updateSubmit() {
+    const hasWork = fileInput.files.length > 0 || linkInput.value.trim() !== "";
+    submitBtn.disabled = submitBar.classList.contains("sent") || !(hasWork && (confirmRow.hidden || confirmCb.checked));
+  }
+  uploadBtn.onclick = () => fileInput.click();
+  fileInput.onchange = () => { if (fileInput.files[0]) uploadBtn.textContent = "📎 " + fileInput.files[0].name; updateSubmit(); };
+  linkInput.oninput = updateSubmit;
+  confirmCb.onchange = updateSubmit;
+  submitBtn.onclick = () => {
+    markDone(openId);
+    submitBar.classList.add("sent"); submitBtn.textContent = "Submitted ✓"; submitBtn.disabled = true;
+  };
+
+  /* ================= Popovers, sheet, drawer, modal ================= */
+  const notif = document.getElementById("notif"), notifBtn = document.getElementById("notifBtn");
+  const blobBtn = { pmBlob: "reachBtn", mentorBlob: "mentorBtn" };
+
+  function setBlob(id, open) {
+    const b = document.getElementById(id);
+    b.classList.toggle("open", open);
+    document.getElementById(blobBtn[id]).setAttribute("aria-expanded", open);
+    // Load the video only while the popover is open, so it stops when closed
+    const f = b.querySelector("iframe");
+    if (open && !f.getAttribute("src")) f.src = f.dataset.src;
+    if (!open && f.getAttribute("src")) f.removeAttribute("src");
+  }
+  function closePopovers(except) {
+    if (except !== "notif") { notif.classList.remove("open"); notifBtn.setAttribute("aria-expanded", false); }
+    Object.keys(blobBtn).forEach(b => { if (b !== except && document.getElementById(b).classList.contains("open")) setBlob(b, false); });
+    if (except !== "drawer") toggleDrawer(false);
+  }
+
+  notifBtn.onclick = e => {
+    e.stopPropagation();
+    const open = !notif.classList.contains("open");
+    closePopovers("notif"); notif.classList.toggle("open", open); notifBtn.setAttribute("aria-expanded", open);
+  };
+  function toggleBlob(id) { const open = !document.getElementById(id).classList.contains("open"); closePopovers(id); setBlob(id, open); }
+  document.getElementById("reachBtn").onclick = e => { e.stopPropagation(); toggleBlob("pmBlob"); };
+  document.getElementById("mentorBtn").onclick = e => { e.stopPropagation(); toggleBlob("mentorBlob"); };
+
+  document.addEventListener("click", e => {
+    const o = e.target.closest("[data-open]");
+    if (o && !o.disabled) { toggleDrawer(false); openPage(o.dataset.open); return; }
+    const c = e.target.closest("[data-close]");
+    if (c) { setBlob(c.dataset.close, false); return; }
+    if (!e.target.closest(".pop, .blob, .modal, .tour")) {
+      notif.classList.remove("open"); notifBtn.setAttribute("aria-expanded", false);
+      Object.keys(blobBtn).forEach(b => { if (document.getElementById(b).classList.contains("open")) setBlob(b, false); });
+    }
+  });
+
+  // Schedule / Recordings: a sheet slides over the people in the right panel
+  const sheet = document.getElementById("sheet"), sheetBody = document.getElementById("sheetBody"), sheetTitle = document.getElementById("sheetTitle");
+  const sheetBtns = [...document.querySelectorAll("[data-sheet]")];
+  let sheetOpen = null;
+  function openSheet(kind) {
+    if (sheetOpen === kind || !kind) { sheet.classList.remove("open"); sheetOpen = null; sheetBtns.forEach(b => b.setAttribute("aria-pressed", false)); return; }
+    sheetOpen = kind;
+    sheetBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.sheet === kind));
+    if (kind === "schedule") {
+      sheetTitle.textContent = "Meeting schedule";
+      sheetBody.innerHTML = `<ul class="sess">${sessions.map(s => `
+        <li>
+          <div class="top"><span class="date">${fmt(addDays(today, s.day))} · ${s.time}</span><a class="zoom" href="#" data-placeholder>Zoom link</a></div>
+          <div class="what">${s.what}</div>
+          <a href="#" data-placeholder>Here's how you can prepare for this meeting</a>
+        </li>`).join("")}</ul>`;
+    } else {
+      sheetTitle.textContent = "Recordings";
+      sheetBody.innerHTML = `<div class="empty"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg></span>Meeting recordings will appear here after your first live session.</div>`;
+    }
+    sheet.classList.add("open");
+  }
+  sheetBtns.forEach(b => b.onclick = e => { e.stopPropagation(); closePopovers(); openSheet(b.dataset.sheet); });
+  document.getElementById("sheetBack").onclick = () => openSheet(null);
+  sheetBody.addEventListener("click", e => { if (e.target.closest("[data-placeholder]")) e.preventDefault(); });
+
+  // Check progress drawer
+  const drawer = document.getElementById("drawer"), tab = document.getElementById("pullTab"), scrim = document.getElementById("scrim");
+  function toggleDrawer(force) {
+    const open = force ?? !drawer.classList.contains("open");
+    [drawer, tab, scrim].forEach(el => el.classList.toggle("open", open));
+    tab.setAttribute("aria-expanded", open);
+  }
+  tab.onclick = e => { e.stopPropagation(); const o = !drawer.classList.contains("open"); closePopovers("drawer"); toggleDrawer(o); };
+  scrim.onclick = () => toggleDrawer(false);
+  document.getElementById("drawerClose").onclick = () => toggleDrawer(false);
+
+  // Quick links: the menu drops down over the page (does not push content)
+  const qlTab = document.getElementById("qlTab"), qlMenu = document.getElementById("qlMenu");
+  function setQL(open) { qlMenu.classList.toggle("open", open); qlTab.setAttribute("aria-expanded", open); }
+  qlTab.onclick = e => { e.stopPropagation(); setQL(!qlMenu.classList.contains("open")); };
+  document.addEventListener("click", e => { if (!e.target.closest("#qlAnchor") && !e.target.closest(".tour")) setQL(false); });
+
+  // Modal
+  const modal = document.getElementById("modal"), modalBody = document.getElementById("modalBody");
+  let lastFocus = null;
+  function openModal(html) {
+    closePopovers(); setQL(false); lastFocus = document.activeElement;
+    modalBody.innerHTML = html; modal.hidden = false;
+    (modal.querySelector("input, select, textarea, .btn-primary") || document.getElementById("modalClose")).focus();
+  }
+  function closeModal() { modal.hidden = true; if (lastFocus) lastFocus.focus(); }
+  document.getElementById("modalClose").onclick = closeModal;
+  modal.addEventListener("click", e => { if (e.target === modal || e.target.closest("[data-dismiss]")) closeModal(); });
+
+  document.getElementById("qlList").addEventListener("click", e => {
+    const b = e.target.closest("[data-ql]"); if (!b) return;
+    const q = quickLinks[+b.dataset.ql];
+    openModal(`<span class="tbf">Copy to be finalized</span><h2 id="modalTitle">${q.name}</h2>
+      <p class="lead">This page is still being written. Its content will appear here.</p>
+      <div class="modal-actions"><button class="btn-primary" data-dismiss>Got it</button></div>`);
+  });
+
+  document.getElementById("supportBtn").onclick = e => {
+    e.stopPropagation();
+    openModal(`<span class="tbf">Copy to be finalized</span>
+      <h2 id="modalTitle">Contact Support</h2>
+      <p class="lead">Reach out to the support team for technical issues, access-related issues, etc. For questions about your work, message your program manager instead.</p>
+      <form id="supportForm">
+        <label class="field">What do you need help with?
+          <select required><option value="">Choose one</option><option>Technical issue</option><option>Access issue</option><option>Something else</option></select>
+        </label>
+        <label class="field">Subject<input type="text" required placeholder="A short summary"></label>
+        <label class="field">Describe the issue<textarea required placeholder="What happened, and what did you expect to happen?"></textarea></label>
+        <label class="field">Screenshot (optional)<input type="file" accept="image/*"></label>
+        <div class="modal-actions"><button type="button" class="btn-quiet" data-dismiss>Cancel</button><button class="btn-primary">Submit ticket</button></div>
+      </form>`);
+    document.getElementById("supportForm").onsubmit = ev => {
+      ev.preventDefault();
+      modalBody.innerHTML = `<span class="tbf">Copy to be finalized</span><h2 id="modalTitle">Ticket sent</h2>
+        <p class="lead">Thanks. The support team will get back to you by email.</p>
+        <div class="modal-actions"><button class="btn-primary" data-dismiss>Done</button></div>`;
+    };
+  };
+
+  /* ================= First visit: confetti, then the guided walkthrough ================= */
+  function confetti(duration = 2600) {
+    const c = document.getElementById("confetti"), ctx = c.getContext("2d");
+    const dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight;
+    c.hidden = false; c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr);
+    const colors = ["#2550D0", "#2550D0", "#C2D5F9", "#DFE9FC", "#666666", "#E3E3E3", "#1B3DA6"];
+    const parts = [];
+    const burst = (x, dir) => { for (let i = 0; i < 110; i++) {
+      const a = (-90 + dir * (20 + Math.random() * 45)) * Math.PI / 180, v = 14 + Math.random() * 10;
+      parts.push({ x, y: H + 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8,
+        r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: colors[i % colors.length] });
+    }};
+    burst(W * 0.15, 1); burst(W * 0.85, -1);
+    const start = performance.now();
+    (function frame(t) {
+      ctx.clearRect(0, 0, W, H);
+      const fade = Math.max(0, 1 - Math.max(0, t - start - duration + 600) / 600);
+      parts.forEach(p => {
+        p.vy += 0.28; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.globalAlpha = fade; ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2)) + 2); ctx.restore();
+      });
+      if (t - start < duration) requestAnimationFrame(frame); else c.hidden = true;
+    })(start);
+  }
+
+  const tourSteps = [
+    { intro: true, title: "Welcome to your externship",
+      text: "Your externship is an ecosystem of interconnected experiences: the curriculum, Program Manager & Mentor support, and engaging with your fellow externs. This is a quick walkthrough to help you find everything you'll need to succeed in this externship." },
+    { sel: ["#qlAnchor", ".hero"], title: "Quick links", before: () => setQL(true), after: () => setQL(false),
+      text: "Your externship's essentials (what's expected of you, the program overview, how it wraps up, and past externs' work) are always one click away." },
+    { sel: ["#people"], title: "Your Program Manager and Mentor",
+      text: "Christie, your Program Manager, is your go-to for any question. Ben Moore leads BeReal in the US and is your mentor. Select Reach Out or Connect to hear from them." },
+    { sel: ["#rpBar"], title: "Schedule & Recordings",
+      text: "Find upcoming meetings with their Zoom links and how to prepare for each one. Missed a session? Its recording lands here." },
+    { sel: ["#slackTab"], title: "Open Slack",
+      text: "Your cohort lives on Slack. Chat with fellow externs, swap ideas, and get quick answers." },
+    { sel: ["#weekHead", "#taskBox"], title: "Tasks for this week",
+      text: "Everything due this week, in order. Open an Example to see what strong work looks like. Your first task is due today." },
+    { sel: ["#pullTab"], title: "Check progress",
+      text: "See the whole externship at a glance. Tasks tick off automatically as you finish them." },
+    { sel: ["#appbar"], title: "Top bar",
+      text: "Get help from Support, catch announcements in Notifications, and head back to your homepage." },
+    { sel: ["#startBtn"], title: "Start Work",
+      text: "You're all set. Start Work takes you straight to your first page. Come back here any time." }
+  ];
+  const tourEl = document.getElementById("tour"), card = document.getElementById("tourCard"), ring = document.getElementById("tourRing");
+  const panes = { T: document.getElementById("paneT"), B: document.getElementById("paneB"), L: document.getElementById("paneL"), R: document.getElementById("paneR") };
+  let tIdx = 0;
+  const setBox = (el, x, y, w, h) => Object.assign(el.style, { left: x + "px", top: y + "px", width: Math.max(0, w) + "px", height: Math.max(0, h) + "px", right: "", bottom: "" });
+  // Panes that reach a screen edge are anchored to it, so the blur always covers the whole window
+  const edgePane = (el, css) => { el.style.cssText = ""; Object.assign(el.style, css); };
+
+  function placeTour() {
+    const s = tourSteps[tIdx], W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
+    if (s.intro) {
+      edgePane(panes.T, { left: 0, top: 0, right: 0, bottom: 0 });
+      [panes.B, panes.L, panes.R].forEach(p => edgePane(p, { width: 0, height: 0 }));
+      ring.style.opacity = 0;
+      card.style.left = (W - card.offsetWidth) / 2 + "px"; card.style.top = (H - card.offsetHeight) / 2 + "px";
+      return;
+    }
+    const rects = s.sel.map(q => document.querySelector(q).getBoundingClientRect());
+    const pad = 8;
+    const x1 = Math.max(4, Math.min(...rects.map(r => r.left)) - pad), y1 = Math.max(4, Math.min(...rects.map(r => r.top)) - pad);
+    const x2 = Math.min(W - 4, Math.max(...rects.map(r => r.right)) + pad), y2 = Math.min(H - 4, Math.max(...rects.map(r => r.bottom)) + pad);
+    edgePane(panes.T, { left: 0, right: 0, top: 0, height: y1 + "px" });
+    edgePane(panes.B, { left: 0, right: 0, top: y2 + "px", bottom: 0 });
+    edgePane(panes.L, { left: 0, top: y1 + "px", width: x1 + "px", height: (y2 - y1) + "px" });
+    edgePane(panes.R, { left: x2 + "px", right: 0, top: y1 + "px", height: (y2 - y1) + "px" });
+    ring.style.opacity = 1; setBox(ring, x1, y1, x2 - x1, y2 - y1);
+    // Card: below, above, left or right of the spotlight, whichever fits
+    const cw = card.offsetWidth, ch = card.offsetHeight, gap = 16;
+    let cx, cy;
+    if (H - y2 >= ch + gap) { cy = y2 + gap; cx = x1; }
+    else if (y1 >= ch + gap) { cy = y1 - ch - gap; cx = x1; }
+    else if (x1 >= cw + gap) { cx = x1 - cw - gap; cy = y1; }
+    else { cx = x2 + gap; cy = y1; }
+    card.style.left = Math.min(Math.max(16, cx), W - cw - 16) + "px";
+    card.style.top = Math.min(Math.max(16, cy), H - ch - 16) + "px";
+  }
+
+  function renderTour() {
+    const s = tourSteps[tIdx], n = tourSteps.length - 1, last = tIdx === n;
+    card.classList.toggle("intro", !!s.intro);
+    card.innerHTML = s.intro ? `
+      <h3 id="tourTitle">${s.title}</h3>
+      <p>${s.text}</p>
+      <div class="tour-nav"><button class="tour-skip" data-t="skip">Skip walkthrough</button><button class="btn-primary" data-t="next">Show me around →</button></div>` : `
+      <div class="tour-dots">${tourSteps.slice(1).map((_, i) => `<i class="${i + 1 === tIdx ? "on" : ""}"></i>`).join("")}</div>
+      <div class="kicker">${tIdx} of ${n}</div>
+      <h3 id="tourTitle">${s.title}</h3>
+      <p>${s.text}</p>
+      <div class="tour-nav">
+        ${last ? "" : '<button class="tour-skip" data-t="skip">Skip</button>'}
+        <button class="btn-quiet" data-t="back">Back</button>
+        <button class="btn-primary" data-t="next">${last ? "Got it" : "Next →"}</button>
+      </div>`;
+    if (s.before) s.before();
+    setTimeout(placeTour, s.before ? 320 : 0);
+    card.querySelector('[data-t="next"]').focus();
+  }
+  function goTour(i) {
+    const prev = tourSteps[tIdx]; if (prev && prev.after) prev.after();
+    tIdx = i; renderTour();
+  }
+  function startTour() { closePopovers(); setQL(false); if (sheetOpen) openSheet(null); tourEl.hidden = false; tIdx = 0; renderTour(); }
+  function endTour() {
+    const s = tourSteps[tIdx]; if (s && s.after) s.after();
+    tourEl.hidden = true; state.toured = true; save();
+  }
+  card.addEventListener("click", e => {
+    const b = e.target.closest("[data-t]"); if (!b) return;
+    if (b.dataset.t === "skip") endTour();
+    if (b.dataset.t === "back") goTour(Math.max(0, tIdx - 1));
+    if (b.dataset.t === "next") tIdx === tourSteps.length - 1 ? endTour() : goTour(tIdx + 1);
+  });
+  window.addEventListener("resize", () => { if (!tourEl.hidden) placeTour(); });
+
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (!tourEl.hidden) { endTour(); return; }
+    if (document.body.classList.contains("focus")) { setFocus(false); return; }
+    if (!modal.hidden) { closeModal(); return; }
+    closePopovers(); setQL(false); if (sheetOpen) openSheet(null);
+  });
+
+  // Confetti and the walkthrough play every time the file is opened (demo mode)
+  {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The blur goes up straight away; the confetti plays over it, then the intro message fades in
+    card.classList.add("waiting");
+    startTour();
+    if (!reduce) confetti();
+    setTimeout(() => card.classList.remove("waiting"), reduce ? 0 : 1400);
+  }
+</script>
+</body>
+</html>
