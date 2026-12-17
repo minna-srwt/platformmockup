@@ -1193,11 +1193,10 @@
     if (cur.type === "training") markDone(openId);
     const nx = nextAfter(openId);
     nx ? openPage(nx.id) : show("workspaceView");
-    // Leaving a finished project: open the Growth organizer once
+    // Leaving a project's last page opens the Growth organizer.
+    // MOCKUP ONLY: shows every time, even if the tasks aren't done. In the real flow it would need all tasks done and show once.
     const pi = program.indexOf(cur.project);
-    if ((!nx || nx.project !== cur.project) && allDone(projTasks(cur.project)) && !state.prompted.includes(pi)) {
-      state.prompted.push(pi); save(); openGrowth(pi, true);
-    }
+    if (!nx || nx.project !== cur.project) openGrowth(pi, true);
   };
 
   // Focus mode
